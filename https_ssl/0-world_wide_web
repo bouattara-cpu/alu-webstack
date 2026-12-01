@@ -1,15 +1,23 @@
 #!/usr/bin/env bash
-# Displays information about the subdomains of a domain
-display_info() {
-    local domain=$1
-    local sub=$2
-    dig "$sub.$domain" | grep -A1 'ANSWER SECTION:' | tail -1 | awk -v s="$sub" '{print "The subdomain " s " is a " $4 " record and points to " $5}'
+# Display DNS record information for a domain and optional subdomain
+
+get_subdomain_info() {
+local domain="$1"
+local sub="$2"
+local fqdn="${sub}.${domain}"
+local record
+
+record=$(dig +noall +answer "$fqdn" A 2>/dev/null | awk '$4 == "A" { print $4, $5; exit }')
+[ -z "$record" ] && record=$(dig +noall +answer "$fqdn" CNAME 2>/dev/null | awk '$4 == "CNAME" { print $4, $5; exit }')
+
+set -- $record
+echo "The subdomain ${sub} is a $1 record and points to $2"
 }
 
-if [ "$#" -eq 1 ]; then
-    for sub in www lb-01 web-01 web-02; do
-        display_info "$1" "$sub"
-    done
+if [ "$#" -eq 2 ]; then
+get_subdomain_info "$1" "$2"
 else
-    display_info "$1" "$2"
+for s in www lb-01 web-01 web-02; do
+    get_subdomain_info "$1" "$s"
+done
 fi
